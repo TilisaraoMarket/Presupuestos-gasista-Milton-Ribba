@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Presupuestos para Gasistas</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #e0eafc, #cfdef3);
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 40px 0;
+        }
+        .container {
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+            padding: 32px 24px;
+            max-width: 500px;
+            width: 100%;
+        }
+        h1 {
+            color: #2d6a4f;
+            margin-bottom: 16px;
+        }
+        label {
+            display: block;
+            margin-top: 16px;
+            color: #333;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 8px;
+            margin-top: 4px;
+            border-radius: 6px;
+            border: 1px solid #bdbdbd;
+            font-size: 1em;
+        }
+        .items-table {
+            width: 100%;
+            margin-top: 16px;
+            border-collapse: collapse;
+        }
+        .items-table th, .items-table td {
+            border: 1px solid #e0e0e0;
+            padding: 8px;
+            text-align: left;
+        }
+        .items-table th {
+            background: #f1f1f1;
+        }
+        .btn {
+            background: #2d6a4f;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background 0.2s;
+        }
+        .btn:hover {
+            background: #40916c;
+        }
+        .presupuesto {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 16px;
+            margin-top: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        .presupuesto h2 {
+            margin-top: 0;
+        }
+        .delete-btn {
+            background: #e63946;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 4px 10px;
+            cursor: pointer;
+            font-size: 0.9em;
+        }
+        .delete-btn:hover {
+            background: #b71c1c;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Presupuestos para Gasistas - Milton Ribba</h1>
+        <p style="text-align: center; font-size: 1.2em; color: #555;">Servicios de gasista matriculado con experiencia y confianza.</p>
+        <p style="text-align: center; font-size: 1em; color: #777;">Teléfono: +54 9 11 1234-5678 | Email: milton.ribba@example.com</p>
+        <form id="budget-form">
+            <label>Datos del gasista</label>
+            <input type="text" id="gasista-nombre" placeholder="Nombre del gasista" required>
+            <input type="text" id="gasista-matricula" placeholder="Matrícula (opcional)">
+            <input type="text" id="gasista-telefono" placeholder="Teléfono (opcional)">
+            <label>Cliente
+                <input type="text" id="cliente" required>
+            </label>
+            <label>Descripción general
+                <textarea id="descripcion" rows="2"></textarea>
+            </label>
+            <label>Trabajo/Material
+                <input type="text" id="item-nombre" placeholder="Ej: Instalación de cocina">
+            </label>
+            <label>Precio ($)
+                <input type="number" id="item-precio" min="0" step="0.01">
+            </label>
+            <button type="button" class="btn" onclick="agregarItem()">Agregar ítem</button>
+            <table class="items-table" id="items-table">
+                <thead>
+                    <tr><th>Trabajo/Material</th><th>Precio</th><th></th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+            <div style="margin-top:10px;font-weight:bold;">Total: $<span id="total">0.00</span></div>
+            <button type="submit" class="btn">Guardar Presupuesto</button>
+        </form>
+        <div id="presupuestos-list"></div>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        let items = [];
+        let presupuestos = JSON.parse(localStorage.getItem('presupuestos_gasista') || '[]');
+
+        function agregarItem() {
+            const nombre = document.getElementById('item-nombre').value.trim();
+            const precio = parseFloat(document.getElementById('item-precio').value);
+            if (!nombre || isNaN(precio) || precio < 0) return;
+            items.push({ nombre, precio });
+            document.getElementById('item-nombre').value = '';
+            document.getElementById('item-precio').value = '';
+            renderItems();
+        }
+
+        function renderItems() {
+            const tbody = document.querySelector('#items-table tbody');
+            tbody.innerHTML = '';
+            let total = 0;
+            items.forEach((item, idx) => {
+                total += item.precio;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${item.nombre}</td><td>$${item.precio.toFixed(2)}</td><td><button class='delete-btn' onclick='eliminarItem(${idx})'>X</button></td>`;
+                tbody.appendChild(tr);
+            });
+            document.getElementById('total').textContent = total.toFixed(2);
+        }
+
+        function eliminarItem(idx) {
+            items.splice(idx, 1);
+            renderItems();
+        }
+
+        document.getElementById('budget-form').onsubmit = function(e) {
+            e.preventDefault();
+            const cliente = document.getElementById('cliente').value.trim();
+            const descripcion = document.getElementById('descripcion').value.trim();
+            const gasista_nombre = document.getElementById('gasista-nombre').value.trim();
+            const gasista_matricula = document.getElementById('gasista-matricula').value.trim();
+            const gasista_telefono = document.getElementById('gasista-telefono').value.trim();
+            // Solo validar los campos obligatorios y que haya al menos un ítem
+            if (!cliente || items.length === 0 || !gasista_nombre) {
+                alert('Ingrese el nombre del cliente, al menos un ítem y el nombre del gasista.');
+                return;
+            }
+            // Limpiar los campos de item para evitar confusión
+            document.getElementById('item-nombre').value = '';
+            document.getElementById('item-precio').value = '';
+            const presupuesto = {
+                cliente,
+                descripcion,
+                items: [...items],
+                total: items.reduce((acc, it) => acc + it.precio, 0),
+                fecha: new Date().toLocaleString(),
+                gasista_nombre,
+                gasista_matricula,
+                gasista_telefono
+            };
+            presupuestos.push(presupuesto);
+            localStorage.setItem('presupuestos_gasista', JSON.stringify(presupuestos));
+            items = [];
+            renderItems();
+            this.reset();
+            mostrarPresupuestos();
+        };
+
+        function mostrarPresupuestos() {
+            const div = document.getElementById('presupuestos-list');
+            div.innerHTML = '';
+            if (presupuestos.length === 0) return;
+            presupuestos.slice().reverse().forEach((p, idx) => {
+                const el = document.createElement('div');
+                el.className = 'presupuesto';
+                el.innerHTML = `<h2>Cliente: ${p.cliente}</h2>
+                    <div><b>Fecha:</b> ${p.fecha}</div>
+                    <div><b>Descripción:</b> ${p.descripcion || '-'}</div>
+                    <div><b>Gasista:</b> ${p.gasista_nombre}${p.gasista_matricula ? ' (Matrícula: ' + p.gasista_matricula + ')' : ''}${p.gasista_telefono ? ' - Tel: ' + p.gasista_telefono : ''}</div>
+                    <table class='items-table' style='margin-top:10px;'>
+                        <thead><tr><th>Trabajo/Material</th><th>Precio</th></tr></thead>
+                        <tbody>
+                            ${p.items.map(it => `<tr><td>${it.nombre}</td><td>$${it.precio.toFixed(2)}</td></tr>`).join('')}
+                        </tbody>
+                    </table>
+                    <div style='margin-top:10px;font-weight:bold;'>Total: $${p.total.toFixed(2)}</div>
+                    <button class='btn' onclick='imprimirPresupuesto(${presupuestos.length-1-idx})'>Imprimir</button>
+                    <button class='btn' onclick='descargarPDF(${presupuestos.length-1-idx})'>Descargar PDF</button>
+                    <button class='delete-btn' onclick='eliminarPresupuesto(${presupuestos.length-1-idx})'>Eliminar</button>`;
+                div.appendChild(el);
+            });
+        }
+
+        function eliminarPresupuesto(idx) {
+            if (!confirm('¿Eliminar este presupuesto?')) return;
+            presupuestos.splice(idx, 1);
+            localStorage.setItem('presupuestos_gasista', JSON.stringify(presupuestos));
+            mostrarPresupuestos();
+        }
+
+        function imprimirPresupuesto(idx) {
+            const p = presupuestos[idx];
+            let win = window.open('', '', 'width=800,height=600');
+            win.document.write(`<html><head><title>Presupuesto</title></head><body>`);
+            win.document.write(`<h2>Presupuestos para Gasistas</h2>`);
+            win.document.write(`<div><b>Datos del gasista:</b></div>`);
+            win.document.write(`<div>Nombre: ${p.gasista_nombre}</div>`);
+            if (p.gasista_matricula) win.document.write(`<div>Matrícula: ${p.gasista_matricula}</div>`);
+            if (p.gasista_telefono) win.document.write(`<div>Teléfono: ${p.gasista_telefono}</div>`);
+            win.document.write(`<div style='margin-top:10px;'><b>Cliente:</b> ${p.cliente}</div>`);
+            win.document.write(`<div><b>Fecha:</b> ${p.fecha}</div>`);
+            win.document.write(`<div><b>Descripción:</b> ${p.descripcion || '-'}</div>`);
+            win.document.write(`<table border='1' style='width:100%;margin-top:10px;'><thead><tr><th>Trabajo/Material</th><th>Precio</th></tr></thead><tbody>`);
+            p.items.forEach(it => {
+                win.document.write(`<tr><td>${it.nombre}</td><td>$${it.precio.toFixed(2)}</td></tr>`);
+            });
+            win.document.write(`</tbody></table>`);
+            win.document.write(`<div style='margin-top:10px;font-weight:bold;'>Total: $${p.total.toFixed(2)}</div>`);
+            win.document.write(`</body></html>`);
+            win.print();
+            win.close();
+        }
+
+        function descargarPDF(idx) {
+            const p = presupuestos[idx];
+            const doc = new window.jspdf.jsPDF();
+            let y = 10;
+
+            // Encabezado profesional
+            doc.setFontSize(18);
+            doc.setTextColor(40);
+            doc.text("Presupuesto Profesional", 105, y, { align: "center" });
+            y += 10;
+            doc.setFontSize(14);
+            doc.text("Milton Ribba - Gasista Matriculado", 105, y, { align: "center" });
+            y += 6;
+            doc.setFontSize(12);
+            doc.text("Tel: +54 9 11 1234-5678 | Email: milton.ribba@example.com", 105, y, { align: "center" });
+            y += 10;
+
+            // Información del cliente y presupuesto
+            doc.setFontSize(12);
+            doc.setTextColor(0);
+            doc.text(`Cliente: ${p.cliente}`, 10, y); y += 7;
+            doc.text(`Fecha: ${p.fecha}`, 10, y); y += 7;
+            doc.text(`Descripción: ${p.descripcion || '-'}`, 10, y); y += 10;
+
+            // Tabla de ítems
+            doc.setFontSize(12);
+            doc.text('Trabajo/Material', 10, y);
+            doc.text('Precio', 150, y, { align: 'right' });
+            y += 7;
+            doc.setDrawColor(0);
+            doc.setLineWidth(0.5);
+            doc.line(10, y, 200, y);
+            y += 3;
+
+            doc.setFontSize(10);
+            p.items.forEach(it => {
+                doc.text(it.nombre, 10, y);
+                doc.text(`$${it.precio.toFixed(2)}`, 150, y, { align: 'right' });
+                y += 6;
+            });
+
+            // Total
+            y += 4;
+            doc.setFontSize(12);
+            doc.setFont("bold");
+            doc.text(`Total: $${p.total.toFixed(2)}`, 10, y);
+
+            // Guardar PDF
+            doc.save(`Presupuesto_${p.cliente.replace(/\s+/g,'_')}.pdf`);
+        }
+
+        // Inicializar
+        renderItems();
+        mostrarPresupuestos();
+    </script>
+</body>
+</html>
